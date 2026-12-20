@@ -476,6 +476,7 @@ function buildPetals(rng) {
 export default function LilyBouquet({ className = '' }) {
   const canvasRef = useRef(null);
   const audioRef = useRef(null);
+  const [started, setStarted] = useState(false);
   const [replayKey, setReplayKey] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMobile, setIsMobile] = useState(() =>
@@ -491,41 +492,19 @@ export default function LilyBouquet({ className = '' }) {
     return () => window.removeEventListener('resize', handleScreen);
   }, []);
 
-  useEffect(() => {
+  const handleStart = () => {
+    setStarted(true);
+    setReplayKey((k) => k + 1);
     const audio = audioRef.current;
-    if (!audio) return;
-    audio.volume = 0.6;
-
-    const tryPlay = () => {
-      audio
-        .play()
-        .then(() => {
-          setIsPlaying(true);
-          cleanup();
-        })
-        .catch(() => {
-          setIsPlaying(false);
-        });
-    };
-
-    const cleanup = () => {
-      window.removeEventListener('click', tryPlay);
-      window.removeEventListener('touchstart', tryPlay);
-      window.removeEventListener('keydown', tryPlay);
-      window.removeEventListener('pointerdown', tryPlay);
-    };
-
-    tryPlay();
-
-    window.addEventListener('click', tryPlay, { passive: true });
-    window.addEventListener('touchstart', tryPlay, { passive: true });
-    window.addEventListener('keydown', tryPlay, { passive: true });
-    window.addEventListener('pointerdown', tryPlay, { passive: true });
-
-    return cleanup;
-  }, []);
+    if (audio) {
+      audio.currentTime = 0;
+      audio.volume = 0.6;
+      audio.play().then(() => setIsPlaying(true)).catch(() => {});
+    }
+  };
 
   useEffect(() => {
+    if (!started) return;
     setTypedText('');
     setShowCaption(false);
     setShowCursor(false);
@@ -547,7 +526,7 @@ export default function LilyBouquet({ className = '' }) {
       clearTimeout(delayId);
       if (intervalId) clearInterval(intervalId);
     };
-  }, [replayKey]);
+  }, [replayKey, started]);
 
   useEffect(() => {
     if (!showCaption) return;
@@ -578,6 +557,7 @@ export default function LilyBouquet({ className = '' }) {
   };
 
   useEffect(() => {
+    if (!started) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -1058,7 +1038,7 @@ export default function LilyBouquet({ className = '' }) {
       window.removeEventListener('resize', updateSize);
       cancelAnimationFrame(animId);
     };
-  }, [replayKey]);
+  }, [replayKey, started]);
 
   const captionStyle = isMobile
     ? {
@@ -1107,7 +1087,43 @@ export default function LilyBouquet({ className = '' }) {
         overflow: 'hidden',
       }}
     >
-      <audio ref={audioRef} src={myUniverseMusic} loop autoPlay preload="auto" />
+      <audio ref={audioRef} src={myUniverseMusic} loop preload="auto" />
+
+      {!started && (
+        <div
+          onClick={handleStart}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 50,
+            backgroundColor: '#050505',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
+            fontFamily: 'Consolas, "JetBrains Mono", "Courier New", monospace',
+            color: '#fce7f3',
+          }}
+        >
+          <button
+            style={{
+              padding: '12px 28px',
+              borderRadius: '9999px',
+              backgroundColor: 'rgba(24, 24, 27, 0.9)',
+              border: '1px solid rgba(244, 114, 182, 0.55)',
+              color: '#fce7f3',
+              fontSize: '14px',
+              letterSpacing: '0.08em',
+              cursor: 'pointer',
+              boxShadow: '0 0 24px rgba(244, 114, 182, 0.2)',
+            }}
+          >
+            [ tap to open ]
+          </button>
+        </div>
+      )}
+
       <canvas
         ref={canvasRef}
         style={{ display: 'block', width: '100%', height: '100%' }}
@@ -1118,51 +1134,53 @@ export default function LilyBouquet({ className = '' }) {
           <span style={{ opacity: showCursor ? 1 : 0, marginLeft: '2px' }}>|</span>
         </div>
       )}
-      <div
-        style={{
-          position: 'fixed',
-          bottom: '20px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          zIndex: 20,
-        }}
-      >
-        <button
-          onClick={handleReplay}
+      {started && (
+        <div
           style={{
-            padding: '8px 18px',
-            borderRadius: '9999px',
-            backgroundColor: 'rgba(24, 24, 27, 0.8)',
-            border: '1px solid rgba(244, 114, 182, 0.45)',
-            color: '#fce7f3',
-            fontSize: '12px',
-            fontWeight: 500,
-            cursor: 'pointer',
-            backdropFilter: 'blur(8px)',
+            position: 'fixed',
+            bottom: '20px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            zIndex: 20,
           }}
         >
-          ↻ Replay
-        </button>
-        <button
-          onClick={toggleMusic}
-          style={{
-            padding: '8px 18px',
-            borderRadius: '9999px',
-            backgroundColor: 'rgba(24, 24, 27, 0.8)',
-            border: '1px solid rgba(244, 114, 182, 0.45)',
-            color: '#fce7f3',
-            fontSize: '12px',
-            fontWeight: 500,
-            cursor: 'pointer',
-            backdropFilter: 'blur(8px)',
-          }}
-        >
-          {isPlaying ? '♫ Pause' : '♫ Play'}
-        </button>
-      </div>
+          <button
+            onClick={handleReplay}
+            style={{
+              padding: '8px 18px',
+              borderRadius: '9999px',
+              backgroundColor: 'rgba(24, 24, 27, 0.8)',
+              border: '1px solid rgba(244, 114, 182, 0.45)',
+              color: '#fce7f3',
+              fontSize: '12px',
+              fontWeight: 500,
+              cursor: 'pointer',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            ↻ Replay
+          </button>
+          <button
+            onClick={toggleMusic}
+            style={{
+              padding: '8px 18px',
+              borderRadius: '9999px',
+              backgroundColor: 'rgba(24, 24, 27, 0.8)',
+              border: '1px solid rgba(244, 114, 182, 0.45)',
+              color: '#fce7f3',
+              fontSize: '12px',
+              fontWeight: 500,
+              cursor: 'pointer',
+              backdropFilter: 'blur(8px)',
+            }}
+          >
+            {isPlaying ? '♫ Pause' : '♫ Play'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
